@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { posix as posixPath, win32 as win32Path } from 'node:path';
 
-const RUNTIME_VERSION = '1.0.0';
+const RUNTIME_VERSION = '1.0.1';
 const BINDING_NAME = '__agyPluginZhBridge';
 const POLL_INTERVAL_MS = 4000;
 
@@ -73,16 +73,17 @@ export function readCdpPorts(portFiles, env = process.env) {
   return { ports: [...ports], foundFile };
 }
 
-function buildBrowserRuntime(version, initialPrefs, initialVersionStamp) {
+function buildBrowserRuntime(version, initialPrefs, initialVersionStamp, initialSessionId) {
   const initJson = JSON.stringify({
     version,
     prefs: initialPrefs,
     stamp: initialVersionStamp,
+    sessionId: initialSessionId,
   });
   return `(() => {
   const INIT = ${initJson};
   if (window.__AGY_PLUGIN_ZH_VERSION__ === INIT.version && window.__AGY_PLUGIN_ZH__) {
-    window.__AGY_PLUGIN_ZH__.syncConfig(INIT.prefs, INIT.stamp);
+    window.__AGY_PLUGIN_ZH__.syncConfig(INIT.prefs, INIT.stamp, INIT.sessionId);
     return 'already-installed';
   }
   if (window.__AGY_PLUGIN_ZH__ && typeof window.__AGY_PLUGIN_ZH__.destroy === 'function') {
@@ -91,31 +92,46 @@ function buildBrowserRuntime(version, initialPrefs, initialVersionStamp) {
 
   const SKIP_TAGS = new Set(['SCRIPT', 'STYLE', 'NOSCRIPT', 'SVG', 'PATH', 'CODE', 'PRE', 'KBD', 'SAMP', 'TEXTAREA', 'INPUT', 'SELECT', 'OPTION']);
   const CHAT_EXCLUDE_SELECTOR = '[data-testid*="message" i], [data-testid*="composer" i], [data-testid*="chat-input" i], [data-testid*="transcript" i], [contenteditable="true"], [data-agy-zh-ignore], #agy-plugin-zh-host';
-  const PRIMARY_MARKERS = ['Plugins', 'Marketplace', 'Agent Marketplace', 'Customizations'];
-  const PLUGIN_MARKERS = ['Plugins', 'Marketplace', 'Agent Marketplace', 'Installed', 'Featured', 'Discover', 'Customizations', 'Browse', 'Suggested prompts', 'MCP Servers', 'Automations'];
+  const NAV_EXCLUDE_SELECTOR = 'nav, [role="navigation"]';
+  const PRIMARY_MARKERS = ['Plugins', 'Marketplace', 'Agent Marketplace', 'Customizations', '插件', '插件市场', '自定义'];
+  const PLUGIN_MARKERS = ['Plugins', 'Marketplace', 'Agent Marketplace', 'Installed', 'Featured', 'Discover', 'Customizations', 'Browse', 'Suggested prompts', 'MCP Servers', 'Automations', '插件', '插件市场', '已安装', '精选', '搜索插件', '搜索插件...'];
   const ROUTE_RE = /(plugins?|marketplace|customizations?|extensions?)/i;
-  const CJK_RE = /[\\u4e00-\\u9fff]/;
+  const ENV_PATH_RE = /^%[A-Za-z0-9_]+%[\\\\/]/;
+  const CJK_RE = /[\\u4e00-\\u9fff]/g;
   const LATIN_RE = /[A-Za-z]/g;
+  const INFLIGHT_TTL_MS = 15000;
 
   const textRecords = new WeakMap();
   const trackedTexts = new Set();
   const placeholderRecords = new WeakMap();
   const trackedInputs = new Set();
   const dict = new Map();
-  const inFlightKeys = new Set();
+  const inFlightKeys = new Map();
 
   let prefs = { ...INIT.prefs };
   let stamp = INIT.stamp || 0;
+  let currentSessionId = INIT.sessionId || '';
   let pageActive = false;
   let translatedCount = 0;
   let scanTimer = null;
   let flushTimer = null;
   let reportTimer = null;
+  let urlTimer = null;
   let observer = null;
   let lastUrl = location.href;
   let destroyed = false;
 
   const queuedStrings = new Set();
+
+  function isInFlight(key) {
+    const ts = inFlightKeys.get(key);
+    if (!ts) return false;
+    if (Date.now() - ts > INFLIGHT_TTL_MS) {
+      inFlightKeys.delete(key);
+      return false;
+    }
+    return true;
+  }
 
   function sendBridge(payload) {
     try {
@@ -133,17 +149,22 @@ function buildBrowserRuntime(version, initialPrefs, initialVersionStamp) {
     if (!el || el.nodeType !== 1) return true;
     if (SKIP_TAGS.has(el.tagName)) return true;
     if (el.closest && el.closest(CHAT_EXCLUDE_SELECTOR)) return true;
+    if (el.closest && el.closest(NAV_EXCLUDE_SELECTOR)) return true;
     return false;
   }
 
   function looksLikeCandidate(raw) {
     const t = norm(raw);
     if (!t || t.length < 2 || t.length > 1500) return false;
+    if (ENV_PATH_RE.test(t)) return false;
     const latin = t.match(LATIN_RE);
     if (!latin || latin.length < 2) return false;
-    if (CJK_RE.test(t)) {
-      const cjkLen = (t.match(/[\\u4e00-\\u9fff]/g) || []).length;
-      if (cjkLen / (cjkLen + latin.length) >= 0.3) return false;
+    const cjk = t.match(CJK_RE);
+    if (cjk) {
+      const cjkLen = cjk.length;
+      const latinLen = latin.length;
+      if (cjkLen >= 1 && (latinLen < 16 || cjkLen / (cjkLen + latinLen) >= 0.15)) return false;
+      if (cjkLen / (cjkLen + latinLen) >= 0.3) return false;
     }
     return true;
   }
@@ -152,8 +173,15 @@ function buildBrowserRuntime(version, initialPrefs, initialVersionStamp) {
     const routeHit = ROUTE_RE.test((location.pathname || '') + ' ' + (location.hash || ''));
     if (routeHit) return { active: true, routeHit: true, roots: [document.body] };
 
-    // Heuristic check strictly inside main/dialog/tabpanel containers to avoid left-sidebar nav false positives
-    const headings = document.querySelectorAll('main h1, main h2, main h3, main [role="tab"], [role="main"] h1, [role="main"] h2, [role="main"] [role="tab"], [role="dialog"] h1, [role="dialog"] h2, [role="dialog"] header, [role="dialog"] [role="tab"], [role="tabpanel"] h1, [role="tabpanel"] h2, [role="tabpanel"] [role="tab"]');
+    // Explicit search input signal works in both English & Chinese Antigravity UI even without <main>
+    const searchInput = document.querySelector('input[placeholder*="搜索插件" i], input[placeholder*="Search plugins" i]');
+    if (searchInput && !searchInput.closest?.(CHAT_EXCLUDE_SELECTOR) && !searchInput.closest?.(NAV_EXCLUDE_SELECTOR)) {
+      const root = searchInput.closest('[role="dialog"], [role="tabpanel"], main, [role="main"], [data-testid*="plugin" i], [data-testid*="market" i], [data-testid*="custom" i]') || document.body;
+      return { active: true, routeHit: false, roots: [root] };
+    }
+
+    // Heuristic check strictly outside nav/aside and chat exclusions (no <main> required)
+    const headings = document.querySelectorAll('h1, h2, h3, [role="tab"], [role="dialog"] header, [role="tabpanel"] header');
     let score = 0;
     let hasPrimary = false;
     const matchedNodes = [];
@@ -179,7 +207,7 @@ function buildBrowserRuntime(version, initialPrefs, initialVersionStamp) {
     if (score >= 2 && hasPrimary) {
       const containerSet = new Set();
       for (const el of matchedNodes) {
-        const container = el.closest('[role="dialog"], [role="tabpanel"], main, [role="main"], [data-testid*="plugin" i], [data-testid*="market" i], [data-testid*="custom" i]');
+        const container = el.closest('[role="dialog"], [role="tabpanel"], main, [role="main"], [data-testid*="plugin" i], [data-testid*="market" i], [data-testid*="custom" i]') || document.body;
         if (container && !container.closest?.('#agy-plugin-zh-host')) {
           containerSet.add(container);
         }
@@ -325,8 +353,8 @@ function buildBrowserRuntime(version, initialPrefs, initialVersionStamp) {
       const batch = [];
       for (const s of queuedStrings) {
         queuedStrings.delete(s);
-        if (dict.has(s) || inFlightKeys.has(s)) continue;
-        inFlightKeys.add(s);
+        if (dict.has(s) || isInFlight(s)) continue;
+        inFlightKeys.set(s, Date.now());
         batch.push(s);
         if (batch.length >= 40) break;
       }
@@ -380,7 +408,7 @@ function buildBrowserRuntime(version, initialPrefs, initialVersionStamp) {
           applyTextNode(node, zh);
           translatedCount++;
         }
-      } else if (looksLikeCandidate(rec.orig) && !inFlightKeys.has(key)) {
+      } else if (looksLikeCandidate(rec.orig) && !isInFlight(key)) {
         queuedStrings.add(key);
       }
     }
@@ -389,6 +417,7 @@ function buildBrowserRuntime(version, initialPrefs, initialVersionStamp) {
     for (let i = 0; i < inputs.length; i++) {
       const input = inputs[i];
       if (!input || (input.closest && input.closest(CHAT_EXCLUDE_SELECTOR))) continue;
+      if (input.closest && input.closest(NAV_EXCLUDE_SELECTOR)) continue;
       const curPh = input.placeholder || '';
       let rec = placeholderRecords.get(input);
       if (rec) {
@@ -410,7 +439,7 @@ function buildBrowserRuntime(version, initialPrefs, initialVersionStamp) {
           rec.zh = zh;
           translatedCount++;
         }
-      } else if (looksLikeCandidate(rec.orig) && !inFlightKeys.has(key)) {
+      } else if (looksLikeCandidate(rec.orig) && !isInFlight(key)) {
         queuedStrings.add(key);
       }
     }
@@ -471,11 +500,18 @@ function buildBrowserRuntime(version, initialPrefs, initialVersionStamp) {
     for (const k of keys) inFlightKeys.delete(norm(k));
   }
 
-  function syncConfig(nextPrefs, nextStamp) {
+  function syncConfig(nextPrefs, nextStamp, nextSessionId) {
     const prevEnabled = prefs.enabled;
     const prevScope = prefs.scopeMode;
     const prevPreserve = prefs.preserveBrandNames;
     prefs = { ...prefs, ...(nextPrefs || {}) };
+
+    const sessionChanged = typeof nextSessionId === 'string' && nextSessionId && nextSessionId !== currentSessionId;
+    if (sessionChanged) {
+      currentSessionId = nextSessionId;
+      inFlightKeys.clear();
+      queuedStrings.clear();
+    }
 
     if (typeof nextStamp === 'number' && nextStamp !== stamp) {
       stamp = nextStamp;
@@ -530,6 +566,13 @@ function buildBrowserRuntime(version, initialPrefs, initialVersionStamp) {
   const onNav = () => scheduleScan(80);
   window.addEventListener('popstate', onNav);
   window.addEventListener('hashchange', onNav);
+  try { window.navigation?.addEventListener?.('navigate', onNav); } catch {}
+  urlTimer = setInterval(() => {
+    if (!destroyed && location.href !== lastUrl) {
+      lastUrl = location.href;
+      scheduleScan(60);
+    }
+  }, 500);
 
   window.__AGY_PLUGIN_ZH_VERSION__ = INIT.version;
   window.__AGY_PLUGIN_ZH__ = {
@@ -542,9 +585,11 @@ function buildBrowserRuntime(version, initialPrefs, initialVersionStamp) {
       if (scanTimer) clearTimeout(scanTimer);
       if (flushTimer) clearTimeout(flushTimer);
       if (reportTimer) clearTimeout(reportTimer);
+      if (urlTimer) clearInterval(urlTimer);
       if (observer) observer.disconnect();
       window.removeEventListener('popstate', onNav);
       window.removeEventListener('hashchange', onNav);
+      try { window.navigation?.removeEventListener?.('navigate', onNav); } catch {}
       history.pushState = origPushState;
       history.replaceState = origReplaceState;
       restoreAll();
@@ -561,6 +606,7 @@ function buildBrowserRuntime(version, initialPrefs, initialVersionStamp) {
 
 export function startCdpInjector({ store, translator, ownPort = 0, onPrefsChange } = {}) {
   const sockets = new Map();
+  const sessionId = `${process.pid}-${Date.now()}-${Math.random().toString(16).slice(2)}`;
   let stopped = false;
   let state = 'unknown';
   let lastError = '';
@@ -570,7 +616,7 @@ export function startCdpInjector({ store, translator, ownPort = 0, onPrefsChange
   const isIgnoredUrl = (urlStr) => {
     try {
       const u = new URL(urlStr);
-      if (u.protocol === 'devtools:' || u.protocol === 'chrome-extension:' || u.protocol === 'about:') return true;
+      if (u.protocol === 'devtools:' || u.protocol === 'chrome-extension:' || u.protocol === 'about:' || u.protocol === 'data:') return true;
       if (ownPort && u.hostname === '127.0.0.1' && String(u.port) === String(ownPort)) return true;
       return false;
     } catch {
@@ -661,7 +707,7 @@ export function startCdpInjector({ store, translator, ownPort = 0, onPrefsChange
   };
 
   const injectRuntime = async (entry) => {
-    const code = buildBrowserRuntime(RUNTIME_VERSION, store.getPrefs(), configStamp);
+    const code = buildBrowserRuntime(RUNTIME_VERSION, store.getPrefs(), configStamp, sessionId);
     await evaluate(entry, code);
   };
 
@@ -797,7 +843,7 @@ export function startCdpInjector({ store, translator, ownPort = 0, onPrefsChange
 
   const broadcastConfig = (bumpStamp = false) => {
     if (bumpStamp) configStamp++;
-    const expr = `window.__AGY_PLUGIN_ZH__?.syncConfig(${JSON.stringify(store.getPrefs())}, ${configStamp})`;
+    const expr = `window.__AGY_PLUGIN_ZH__?.syncConfig(${JSON.stringify(store.getPrefs())}, ${configStamp}, ${JSON.stringify(sessionId)})`;
     for (const entry of sockets.values()) {
       if (!entry.closed) void evaluate(entry, expr);
     }

@@ -145,8 +145,14 @@ export const BUILTIN_DICT = Object.freeze({
   'Science Overview': '科学插件总览',
 
   // Popular official / partner plugin descriptions
+  'Prototype, build & run modern apps that users love with Firebase\'s backend, AI, and operational infrastructure.':
+    '借助 Firebase 的后端、AI 与运维基础设施，快速原型开发、构建并运行深受用户喜爱的现代应用。',
   'Search, upload, download, and share files.': '搜索、上传、下载并共享云端文件。',
   'Read, write, and format spreadsheets.': '读取、写入并格式化电子表格。',
+  'Read, draft, and edit docs.': '读取、起草并编辑文档。',
+  'Search, read, draft, and send emails in Gmail.': '在 Gmail 中搜索、阅读、起草并发送邮件。',
+  'Check availability, schedule events, and RSVP.': '查看空闲时间、安排日程活动并回复邀请。',
+  'Read, edit, and export presentations.': '读取、编辑并导出演示文稿。',
   'Reliable automation, in-depth debugging, and performance analysis in Chrome using Chrome DevTools and Puppeteer':
     '使用 Chrome DevTools 与 Puppeteer 在 Chrome 中进行可靠的自动化、深度调试与性能分析。',
   'Reliable automation, in-depth debugging, and performance analysis in Chrome using Chrome DevTools and Puppeteer.':
@@ -211,6 +217,7 @@ export const PROTECTED_TERMS = Object.freeze([
   'Markdown',
   'Supabase',
   'Cloudflare',
+  'Firebase',
   'Obsidian',
   'Context7',
   'Next.js',
@@ -268,6 +275,7 @@ export const BRAND_ONLY_NAMES = new Set([
   'notion',
   'linear',
   'cloudflare',
+  'firebase',
   'vercel',
   'supabase',
   'context7',
@@ -309,6 +317,9 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PATH_RE = /^(?:[A-Za-z]:\\|\/|~\/|\.\.?\/)\S+$/;
 const SLUG_ID_RE = /^(?:[a-z0-9._-]+\/)+[a-z0-9._-]+$/i;
 const KEBAB_ID_RE = /^[a-z0-9]+(?:--?[a-z0-9]+)+$/;
+const ENV_PATH_RE = /^%[A-Za-z0-9_]+%[\\/]/;
+const CLI_FLAG_RE = /^--?[a-z]/i;
+const SINGLE_LOWER_ID_RE = /^[a-z0-9_.-]+$/;
 const PURE_META_RE = /^[\d\s.,:;!?()[\]{}<>+\-*/\\|_~`@#$%^&="'·—–•…%]+$/;
 
 export function shouldTranslateText(text, options = {}) {
@@ -322,16 +333,20 @@ export function shouldTranslateText(text, options = {}) {
   if (URL_RE.test(trimmed)) return false;
   if (EMAIL_RE.test(trimmed)) return false;
   if (PATH_RE.test(trimmed)) return false;
+  if (ENV_PATH_RE.test(trimmed)) return false;
+  if (CLI_FLAG_RE.test(trimmed) && !/\s/.test(trimmed)) return false;
   if (SLUG_ID_RE.test(trimmed) && !/\s/.test(trimmed)) return false;
 
   const latinMatches = trimmed.match(LATIN_RE);
   if (!latinMatches || latinMatches.length < 2) return false;
 
-  // Keep already-localized strings untouched
+  // Keep already-localized strings (e.g. "（106 个 token）", "已添加的插件会与 Antigravity 远程版同步。") untouched
   const cjkMatches = trimmed.match(CJK_RE);
   if (cjkMatches) {
-    const ratio = cjkMatches.length / (cjkMatches.length + latinMatches.length);
-    if (ratio >= 0.3) return false;
+    const cjkLen = cjkMatches.length;
+    const latinLen = latinMatches.length;
+    if (cjkLen >= 1 && (latinLen < 16 || cjkLen / (cjkLen + latinLen) >= 0.15)) return false;
+    if (cjkLen / (cjkLen + latinLen) >= 0.3) return false;
   }
 
   // Exact match in built-in dict is always translatable unless it's a preserved brand name
@@ -340,6 +355,11 @@ export function shouldTranslateText(text, options = {}) {
 
   // Skip kebab-case plugin IDs like "obra--superpowers" or "my-cool-plugin"
   if (!/\s/.test(trimmed) && KEBAB_ID_RE.test(trimmed)) return false;
+
+  // Skip single lowercase handles/identifiers (e.g. "qinslake") unless explicitly in short UI dict
+  if (!/\s/.test(trimmed) && SINGLE_LOWER_ID_RE.test(trimmed) && !LOWER_DICT_SHORT.has(lower)) {
+    return false;
+  }
 
   return true;
 }

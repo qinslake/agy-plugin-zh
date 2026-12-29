@@ -1,15 +1,15 @@
 #!/usr/bin/env node
 import { randomBytes, timingSafeEqual } from 'node:crypto';
-import { realpathSync } from 'node:fs';
+import { realpathSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startCdpInjector } from './cdp_injector.mjs';
 import { renderPanelHtml } from './panel_html.mjs';
 import { createStore } from './store.mjs';
 import { createTranslator } from './translator.mjs';
 
-const VERSION = '1.0.0';
+const VERSION = '1.0.1';
 const MAX_BODY_BYTES = 256 * 1024;
 
 function installEpipeGuard() {
@@ -207,10 +207,32 @@ const isMain = (() => {
 if (isMain) {
   installEpipeGuard();
   const app = await createAppServer();
-  console.log(`[agy-plugin-zh] listening on ${app.origin} (pid=${process.pid})`);
-  const shutdown = () => {
-    void app.close().finally(() => process.exit(0));
+  console.log(`[agy-plugin-zh] v${VERSION} listening on ${app.origin} (pid=${process.pid})`);
+  const selfDir = dirname(fileURLToPath(import.meta.url));
+  const watchFiles = [
+    join(selfDir, '..', '..', 'plugin.json'),
+    join(selfDir, 'cdp_injector.mjs'),
+  ];
+  const mtimeOf = (p) => { try { return statSync(p).mtimeMs; } catch { return 0; } };
+  const bootMtimes = watchFiles.map(mtimeOf);
+  let closing = false;
+  const shutdown = (code = 0) => {
+    if (closing) return;
+    closing = true;
+    clearInterval(watchTimer);
+    void app.close().finally(() => process.exit(code));
   };
-  process.once('SIGINT', shutdown);
-  process.once('SIGTERM', shutdown);
+  const watchTimer = setInterval(() => {
+    for (let i = 0; i < watchFiles.length; i++) {
+      const cur = mtimeOf(watchFiles[i]);
+      if (bootMtimes[i] > 0 && cur > 0 && cur !== bootMtimes[i]) {
+        console.log(`[agy-plugin-zh] detected update on ${watchFiles[i]}; exiting for host restart`);
+        shutdown(1);
+        return;
+      }
+    }
+  }, 3000);
+  watchTimer.unref?.();
+  process.once('SIGINT', () => shutdown(0));
+  process.once('SIGTERM', () => shutdown(0));
 }

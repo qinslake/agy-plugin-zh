@@ -1,6 +1,6 @@
 {
   "name": "agy-plugin-zh",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Simplified Chinese localization plugin for Google Antigravity Plugins & Marketplace pages via CDP bridge, curated dictionary, local cache, and free online translation fallback.",
   "type": "module",
   "license": "MIT",

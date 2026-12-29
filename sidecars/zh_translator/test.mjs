@@ -18,15 +18,28 @@ describe('dict.mjs', () => {
     assert.equal(lookupBuiltin('Plugins'), '插件');
     assert.equal(lookupBuiltin('installed'), '已安装');
     assert.equal(lookupBuiltin('Search, upload, download, and share files.'), '搜索、上传、下载并共享云端文件。');
+    assert.equal(lookupBuiltin('Read, draft, and edit docs.'), '读取、起草并编辑文档。');
+    assert.equal(lookupBuiltin('Search, read, draft, and send emails in Gmail.'), '在 Gmail 中搜索、阅读、起草并发送邮件。');
+    assert.equal(lookupBuiltin('Check availability, schedule events, and RSVP.'), '查看空闲时间、安排日程活动并回复邀请。');
+    assert.equal(lookupBuiltin('Read, edit, and export presentations.'), '读取、编辑并导出演示文稿。');
+    assert.equal(
+      lookupBuiltin("Prototype, build & run modern apps that users love with Firebase's backend, AI, and operational infrastructure."),
+      '借助 Firebase 的后端、AI 与运维基础设施，快速原型开发、构建并运行深受用户喜爱的现代应用。',
+    );
   });
 
-  it('skips already-CJK, versions, URLs, paths, kebab IDs, and preserved brands', () => {
+  it('skips already-CJK, versions, URLs, paths, kebab IDs, handles, and preserved brands', () => {
     assert.equal(shouldTranslateText('已经是中文内容'), false);
+    assert.equal(shouldTranslateText('（106 个 token）'), false);
+    assert.equal(shouldTranslateText('已添加的插件会与 Antigravity 远程版同步。'), false);
     assert.equal(shouldTranslateText('v1.2.3-rc.1'), false);
     assert.equal(shouldTranslateText('https://github.com/azwosile/agy-market'), false);
     assert.equal(shouldTranslateText('C:\\Users\\test\\plugin.json'), false);
+    assert.equal(shouldTranslateText('%USERPROFILE%\\.gemini\\config'), false);
     assert.equal(shouldTranslateText('agy-capsule'), false);
+    assert.equal(shouldTranslateText('qinslake'), false);
     assert.equal(shouldTranslateText('GitHub', { preserveBrandNames: true }), false);
+    assert.equal(shouldTranslateText('Firebase', { preserveBrandNames: true }), false);
     assert.equal(shouldTranslateText('Install amazing workflow tools'), true);
   });
 });
