@@ -2,7 +2,7 @@
 # POSIX installer for agy-plugin-zh (macOS / Linux)
 set -eu
 
-RELEASE_BASE_URL="${RELEASE_BASE_URL:-https://github.com/chenchenzhicheng7-maker/agy-plugin-zh/releases/latest/download}"
+RELEASE_BASE_URL="${RELEASE_BASE_URL:-https://github.com/qinslake/agy-plugin-zh/releases/latest/download}"
 CONFIG_DIR="${ANTIGRAVITY_CONFIG_DIR:-$HOME/.gemini/config}"
 TARGET_DIR="$CONFIG_DIR/plugins/agy-plugin-zh"
 

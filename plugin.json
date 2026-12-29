@@ -1,15 +1,15 @@
 {
   "name": "agy-plugin-zh",
   "displayName": "插件页汉化 · Plugin ZH",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "自动将 Antigravity 插件页面（插件市场、已安装列表与插件详情）的英文内容翻译为简体中文，内置精校词典、本地持久化缓存与免费在线翻译兜底，支持一键切换原文。",
   "logo": "assets/logo.svg",
   "author": {
-    "name": "chenchenzhicheng7-maker",
-    "url": "https://github.com/chenchenzhicheng7-maker"
+    "name": "qinslake",
+    "url": "https://github.com/qinslake"
   },
-  "homepage": "https://github.com/chenchenzhicheng7-maker/agy-plugin-zh",
-  "repository": "https://github.com/chenchenzhicheng7-maker/agy-plugin-zh",
+  "homepage": "https://github.com/qinslake/agy-plugin-zh",
+  "repository": "https://github.com/qinslake/agy-plugin-zh",
   "suggestedPrompts": [
     "打开插件页汉化控制面板",
     "把插件页汉化切换回英文原文或清空翻译缓存",

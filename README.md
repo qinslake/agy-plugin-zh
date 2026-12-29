@@ -40,19 +40,19 @@
 
 ```powershell
 # 下载最新 Release 并校验 SHA-256 后安装
-irm https://raw.githubusercontent.com/chenchenzhicheng7-maker/agy-plugin-zh/main/scripts/install.ps1 | iex
+irm https://raw.githubusercontent.com/qinslake/agy-plugin-zh/main/scripts/install.ps1 | iex
 ```
 
 如需同时给 Antigravity 快捷方式开启本机 CDP 调试端口（仅绑定 `127.0.0.1`）：
 
 ```powershell
-& ([scriptblock]::Create((irm https://raw.githubusercontent.com/chenchenzhicheng7-maker/agy-plugin-zh/main/scripts/install.ps1))) -EnableCdp
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/qinslake/agy-plugin-zh/main/scripts/install.ps1))) -EnableCdp
 ```
 
 ### 方式二：macOS / Linux 一键安装
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/chenchenzhicheng7-maker/agy-plugin-zh/main/scripts/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/qinslake/agy-plugin-zh/main/scripts/install.sh | sh
 ```
 
 ### 方式三：通过 AGY Market 安装
@@ -60,12 +60,12 @@ curl -fsSL https://raw.githubusercontent.com/chenchenzhicheng7-maker/agy-plugin-
 在 AGY Market 顶栏点击 **`链接添加`**，粘贴仓库链接即可预检安装：
 
 ```text
-https://github.com/chenchenzhicheng7-maker/agy-plugin-zh
+https://github.com/qinslake/agy-plugin-zh
 ```
 
 ### 方式四：手动下载 Release 或克隆仓库
 
-1. 前往 [Releases](https://github.com/chenchenzhicheng7-maker/agy-plugin-zh/releases) 下载 `agy-plugin-zh.zip` 或 `agy-plugin-zh.tar.gz`（含 `.sha256` 校验文件）。
+1. 前往 [Releases](https://github.com/qinslake/agy-plugin-zh/releases) 下载 `agy-plugin-zh.zip` 或 `agy-plugin-zh.tar.gz`（含 `.sha256` 校验文件）。
 2. 解压至全局插件目录：
    - **Windows**：`%USERPROFILE%\.gemini\config\plugins\agy-plugin-zh`
    - **macOS / Linux**：`~/.gemini/config/plugins/agy-plugin-zh`

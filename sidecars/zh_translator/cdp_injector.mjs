@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { posix as posixPath, win32 as win32Path } from 'node:path';
 
-const RUNTIME_VERSION = '1.0.1';
+const RUNTIME_VERSION = '1.0.2';
 const BINDING_NAME = '__agyPluginZhBridge';
 const POLL_INTERVAL_MS = 4000;
 

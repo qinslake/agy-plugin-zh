@@ -3,7 +3,7 @@ param(
   [switch]$Local,
   [switch]$Uninstall,
   [switch]$EnableCdp,
-  [string]$ReleaseBaseUrl = "https://github.com/chenchenzhicheng7-maker/agy-plugin-zh/releases/latest/download"
+  [string]$ReleaseBaseUrl = "https://github.com/qinslake/agy-plugin-zh/releases/latest/download"
 )
 
 $ErrorActionPreference = "Stop"
