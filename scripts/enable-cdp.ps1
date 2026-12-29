@@ -1,8 +1,9 @@
 # Safely adds --remote-debugging-port=0 --remote-debugging-address=127.0.0.1
 # to Antigravity Windows shortcuts so agy-plugin-zh can attach over loopback CDP.
-# Pass -Undo to remove these flags.
+# Pass -Undo to remove these flags, or -Ask for interactive setup during install.
 param(
   [switch]$Undo,
+  [switch]$Ask,
   [string[]]$ShortcutDirectories = @(
     [Environment]::GetFolderPath('Desktop'),
     [Environment]::GetFolderPath('CommonDesktopDirectory'),
@@ -50,6 +51,32 @@ $shortcuts = @(foreach ($dir in ($ShortcutDirectories | Where-Object { $_ -and (
     }
   }
 })
+
+if ($Ask) {
+  $missing = @($shortcuts | Where-Object { -not $_.HasSwitch -and -not $_.Unsafe })
+  if ($shortcuts.Count -eq 0) {
+    Write-Host "[agy-plugin-zh] No Antigravity shortcuts found. Please launch Antigravity with: Antigravity.exe $switchText $addressText" -ForegroundColor Yellow
+    exit 0
+  }
+  if ($missing.Count -eq 0) {
+    Write-Host "[agy-plugin-zh] CDP debug port already enabled on Antigravity shortcuts." -ForegroundColor Green
+    exit 0
+  }
+  Write-Host ""
+  Write-Host "[agy-plugin-zh] The following Antigravity shortcuts do not have loopback CDP ($switchText) enabled yet:" -ForegroundColor Cyan
+  foreach ($m in $missing) {
+    Write-Host "  - $($m.Path)"
+  }
+  if ([Console]::IsInputRedirected) {
+    Write-Host "[agy-plugin-zh] Non-interactive shell detected; skipped shortcut prompt. Run scripts\enable-cdp.ps1 later to enable CDP." -ForegroundColor Yellow
+    exit 0
+  }
+  $answer = Read-Host "Enable loopback CDP ($switchText $addressText) on these shortcuts now? [Y/n]"
+  if ($answer -and $answer.Trim() -notmatch '^(y|yes)$') {
+    Write-Host "[agy-plugin-zh] Skipped. Run scripts\enable-cdp.ps1 anytime to enable CDP (or -Undo to revert)." -ForegroundColor Yellow
+    exit 0
+  }
+}
 
 if ($shortcuts.Count -eq 0) {
   Write-Host "[agy-plugin-zh] No Antigravity shortcuts found. Start with: Antigravity.exe $switchText $addressText" -ForegroundColor Yellow

@@ -9,7 +9,7 @@ import { renderPanelHtml } from './panel_html.mjs';
 import { createStore } from './store.mjs';
 import { createTranslator } from './translator.mjs';
 
-const VERSION = '1.0.2';
+const VERSION = '1.0.3';
 const MAX_BODY_BYTES = 256 * 1024;
 
 function installEpipeGuard() {

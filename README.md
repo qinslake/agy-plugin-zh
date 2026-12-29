@@ -39,14 +39,18 @@
 ### 方式一：Windows 一键安装（PowerShell）
 
 ```powershell
-# 下载最新 Release 并校验 SHA-256 后安装
+# 下载最新 Release 并校验 SHA-256 后安装；若快捷方式未开 CDP 会自动询问 [Y/n] 是否顺便开启
 irm https://raw.githubusercontent.com/qinslake/agy-plugin-zh/main/scripts/install.ps1 | iex
 ```
 
-如需同时给 Antigravity 快捷方式开启本机 CDP 调试端口（仅绑定 `127.0.0.1`）：
+如需跳过询问直接开启（或关闭自动询问）本机 CDP 调试端口（仅绑定 `127.0.0.1`）：
 
 ```powershell
+# 免询问直接开启 CDP
 & ([scriptblock]::Create((irm https://raw.githubusercontent.com/qinslake/agy-plugin-zh/main/scripts/install.ps1))) -EnableCdp
+
+# 仅安装插件、跳过 CDP 询问
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/qinslake/agy-plugin-zh/main/scripts/install.ps1))) -SkipCdpPrompt
 ```
 
 ### 方式二：macOS / Linux 一键安装

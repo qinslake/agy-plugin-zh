@@ -3,6 +3,7 @@ param(
   [switch]$Local,
   [switch]$Uninstall,
   [switch]$EnableCdp,
+  [switch]$SkipCdpPrompt,
   [string]$ReleaseBaseUrl = "https://github.com/qinslake/agy-plugin-zh/releases/latest/download"
 )
 
@@ -31,6 +32,19 @@ if ($Uninstall) {
   }
   Write-Host "Restart Antigravity if the plugin still appears in the UI."
   exit 0
+}
+
+# Non-blocking Node.js >= 22 preflight warning
+$nodeCmd = Get-Command node -ErrorAction SilentlyContinue
+if (-not $nodeCmd) {
+  Write-Host "[agy-plugin-zh] Warning: Node.js was not found in PATH. Node.js >= 22 is required for the sidecar to run." -ForegroundColor Yellow
+} else {
+  $nodeVerRaw = (& node -v 2>$null | Out-String).Trim()
+  if ($nodeVerRaw -match '^v(\d+)\.') {
+    if ([int]$Matches[1] -lt 22) {
+      Write-Host "[agy-plugin-zh] Warning: Detected Node.js $nodeVerRaw, but Node.js >= 22 is required." -ForegroundColor Yellow
+    }
+  }
 }
 
 $RepoRoot = if ($PSScriptRoot) { Split-Path -Parent $PSScriptRoot } else { $null }
@@ -98,11 +112,13 @@ if ($Local) {
 
 Write-Host "[agy-plugin-zh] Installed -> $TargetDir" -ForegroundColor Green
 
-if ($EnableCdp) {
-  $CdpScript = Join-Path $TargetDir "scripts\enable-cdp.ps1"
-  if (Test-Path -LiteralPath $CdpScript) {
+$CdpScript = Join-Path $TargetDir "scripts\enable-cdp.ps1"
+if (Test-Path -LiteralPath $CdpScript) {
+  if ($EnableCdp) {
     Write-Host "[agy-plugin-zh] Configuring loopback CDP debug port on Antigravity shortcuts..."
     & $CdpScript
+  } elseif (-not $SkipCdpPrompt) {
+    & $CdpScript -Ask
   }
 }
 

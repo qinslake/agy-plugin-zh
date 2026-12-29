@@ -40,6 +40,17 @@ if [ "$MODE" = "uninstall" ]; then
   exit 0
 fi
 
+# Non-blocking Node.js >= 22 preflight warning
+if ! command -v node >/dev/null 2>&1; then
+  echo "[agy-plugin-zh] Warning: Node.js not found in PATH. Node.js >= 22 is required for the sidecar to run." >&2
+else
+  NODE_VER="$(node -v 2>/dev/null || true)"
+  NODE_MAJOR="$(printf '%s' "$NODE_VER" | sed -n 's/^v\([0-9][0-9]*\).*/\1/p')"
+  if [ -n "$NODE_MAJOR" ] && [ "$NODE_MAJOR" -lt 22 ]; then
+    echo "[agy-plugin-zh] Warning: Detected Node.js $NODE_VER, but Node.js >= 22 is required." >&2
+  fi
+fi
+
 if [ "$MODE" = "local" ]; then
   SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
   REPO_ROOT="$(dirname -- "$SCRIPT_DIR")"
