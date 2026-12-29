@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "pluginRoot": ".",
+  "categories": ["productivity", "localization"],
+  "tags": ["chinese", "i18n", "plugins", "sidecar", "cdp"],
+  "platforms": ["win32", "darwin", "linux"],
+  "releaseAsset": "agy-plugin-zh.tar.gz",
+  "preservePaths": []
+}

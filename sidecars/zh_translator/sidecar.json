@@ -1,0 +1,18 @@
+{
+  "command": "node",
+  "args": ["main.mjs"],
+  "restart_policy": "always",
+  "display_name": "插件页汉化 · Plugin ZH",
+  "description": "Real-time Simplified Chinese localization for Antigravity Plugins & Marketplace pages via CDP bridge, built-in dictionary, local cache, and free translation fallback.",
+  "has_web_ui": true,
+  "ui_config": {
+    "display_name": "插件页汉化",
+    "views": [
+      {
+        "entrypoint": "SIDECAR_UI_ENTRYPOINT_AUX_PANE",
+        "path": "/",
+        "title": "插件页汉化"
+      }
+    ]
+  }
+}
